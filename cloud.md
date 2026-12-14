@@ -19,6 +19,8 @@ Safety rules: see SKILL.md (they apply to everything here).
 - `download --study <studyId> --out <empty folder> MODEL [MODEL ...]` - latest successful run per model, Raw zip,
   size + zip test; failures renamed `*.BROKEN.zip` with the number of bytes missing at the start. Exit code 1 if any model failed.
   Place the good zips afterwards with the project's own placement script.
+- `find-solutions --study <studyId> [--match <model regex>] <solutionId> [...]` - model, simulation id and run date
+  for solution ids (full or the first 8 characters). `--match` makes it much faster (one CLI call per simulation).
 
 ## Plain CLI commands
 | Task | Command |
@@ -49,3 +51,30 @@ pxc simulation enqueue standard --jsonOnly --studyId <id> --changesetId <latest>
 - Tenant limit seen: 8 simulations at a time. Extra runs wait as Queued and start by themselves.
   To make room: cancel the least advanced runs only on the user's yes, then requeue them with the same settings.
 - After enqueueing, confirm with `simulation list --executionId <id>` (cores, memory, engine, changeset) and save the enqueue output.
+
+## Pitfalls
+- **Expired login**: the CLI waits for a browser login instead of failing, so scripts hang. The helper stops after
+  5 minutes with a message; then the user runs `pxc auth login` again.
+- **Similar study names** (a copy gets the suffix ` 2`): always quote the study **name and id** to the user, and
+  check with `studies --match` which one the web page they are looking at belongs to.
+- **Status is not proof**: a run can be `CompletedSuccess` and still give a broken download (next section).
+
+## Broken downloads (first 100 MiB missing)
+Some stored solution zips download without their first 104,857,600 bytes, in the browser and the CLI alike, while
+the cloud lists the full size. The zip cannot be repaired (t_data_0.BIN is lost); the fix is a rerun.
+- `download` detects it (size check, plus the number of bytes missing at the start) and renames the file `*.BROKEN.zip`.
+- Keep the broken files; collect the ids with `find-solutions` for a case with Energy Exemplar support.
+- Rerun the affected models (approval first, see below) and download the new run.
+
+## Edit the database and push it to the cloud (approval first)
+A push creates a new changeset of the study for everyone who uses it, so treat it like a run: show the diff and
+the message, and push only on the user's explicit yes.
+1. Clone into an empty folder (outside project folders): `pxc study clone --studyId <id> --skip-datahub-files`
+   (skip the time-series files when only the XML is edited). Back up the cloned XML first.
+2. Edit the XML in place in the clone, following database.md (dry run, changelog **outside** the clone folder,
+   `db_diff.py` against the backup).
+3. From inside the clone folder: `pxc study changeset get-status --studyId <id>` must show only your outgoing change (no incoming changes;
+   if there are, `changeset pull` first and redo the edit on the new version).
+4. On the user's yes: `pxc study changeset push --studyId <id> --message "<what and why>"`.
+5. `pxc study changeset get-latest --studyId <id>` gives the new changeset id to run the models with.
+On a `--skip-datahub-files` clone, deleting a data file the study still references is not recorded on push.

@@ -75,7 +75,8 @@ class Solution:
         self.classes = {r["class_id"]: r["name"] for r in rows("t_class")}
         self.categories = {r["category_id"]: r for r in rows("t_category")}
         self.objects = {r["object_id"]: r for r in rows("t_object")}
-        self.collections = {r["collection_id"]: r for r in rows("t_collection")}
+        # partial models (e.g. only one region in service) list collections of classes they do not write: skip those
+        self.collections = {r["collection_id"]: r for r in rows("t_collection") if r["parent_class_id"] in self.classes}
         self.properties = {r["property_id"]: r for r in rows("t_property")}
         self.units = {r["unit_id"]: r["value"] for r in rows("t_unit")}
         self.memberships = {r["membership_id"]: r for r in rows("t_membership")}

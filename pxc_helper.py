@@ -3,9 +3,12 @@
     python pxc_helper.py studies [--match REGEX]
     python pxc_helper.py sims --study ID [--match REGEX] [--active] [--progress]
     python pxc_helper.py download --study ID --out DIR MODEL [MODEL ...]
+    python pxc_helper.py find-solutions --study ID [--match REGEX] SOLUTION_ID [SOLUTION_ID ...]
 
 download: for each model takes the latest CompletedSuccess simulation, downloads its Raw solution zip and checks it
 against the size the cloud reports and with a full zip test. A file that fails is renamed *.BROKEN.zip, never placed.
+find-solutions: simulation id, model and run date for solution ids (full or the first 8 characters), e.g. to report
+broken downloads to Energy Exemplar.
 Starting and cancelling runs are left to the plain CLI and need the user's approval; archiving or deleting is never done (see SKILL.md).
 """
 import argparse
@@ -32,7 +35,11 @@ def exe():
 
 def run(*args):
     """Run the CLI with JSON output; returns all JSON objects it printed (list output can come in several pages)."""
-    p = subprocess.run([exe(), *args, "--format", "json", "--quiet"], capture_output=True, text=True, encoding="utf-8")
+    try:
+        p = subprocess.run([exe(), *args, "--format", "json", "--quiet"], capture_output=True, text=True, encoding="utf-8",
+                           timeout=300)
+    except subprocess.TimeoutExpired:  # an expired login waits for a browser login instead of failing
+        sys.exit("CLI did not answer in 5 min: check 'pxc auth status' and log in again ('pxc auth login')")
     text, out, i, dec = p.stdout, [], 0, json.JSONDecoder()
     if "not logged in" in (p.stdout + p.stderr).lower() or "unauthenticated" in (p.stdout + p.stderr).lower():
         sys.exit("Not logged in: run 'pxc auth login' in a terminal first")
@@ -95,6 +102,23 @@ def cmd_sims(a):
         print(f"{s['Status']:<17} {pct:>7} {s['CreatedAt'][:16]} {s['Id']} {model}")
 
 
+def cmd_find_solutions(a):
+    want = {x.lower() for x in a.solutions}
+    found = set()
+    for s in sims(a.study):
+        model = ",".join(s["Models"])
+        if a.match and not re.search(a.match, model, re.I):
+            continue
+        for sol in {x["SolutionId"] for x in run("solution", "list", "--simulationId", s["Id"])}:
+            hit = next((w for w in want if sol.lower().startswith(w)), None)
+            if hit:
+                found.add(hit)
+                print(f"{model}  simulation {s['Id']}  solution {sol}  created {s['CreatedAt'][:16]}  {s['Status']}")
+    for w in sorted(want - found):
+        print(f"NOT FOUND     {w}")
+    sys.exit(1 if want - found else 0)
+
+
 def cmd_download(a):
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -138,5 +162,7 @@ if __name__ == "__main__":
     p.add_argument("--active", action="store_true"); p.add_argument("--progress", action="store_true"); p.set_defaults(f=cmd_sims)
     p = sub.add_parser("download"); p.add_argument("--study", required=True); p.add_argument("--out", required=True)
     p.add_argument("models", nargs="+"); p.set_defaults(f=cmd_download)
+    p = sub.add_parser("find-solutions"); p.add_argument("--study", required=True); p.add_argument("--match")
+    p.add_argument("solutions", nargs="+"); p.set_defaults(f=cmd_find_solutions)
     a = ap.parse_args()
     a.f(a)
