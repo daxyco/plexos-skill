@@ -21,7 +21,7 @@ import numpy as np
 import pandas as pd
 
 PHASES = {"LT": 1, "PASA": 2, "MT": 3, "ST": 4}
-PERIODS = {"Interval": 0, "FiscalYear": 4}
+PERIODS = {"Interval": 0, "Month": 3, "FiscalYear": 4}
 # QueryToCSV writes the columns in this fixed order whatever SetSelectedColumns lists
 COLUMN_ORDER = ["model_name", "parent_class_id", "parent_id", "parent_name", "collection_id", "collection_name",
                 "category_id", "category_name", "category_rank", "child_id", "child_name", "property_id",
@@ -82,6 +82,7 @@ class Solution:
         self.memberships = {r["membership_id"]: r for r in rows("t_membership")}
         self.model_name = rows("t_model")[0]["name"]
         self.year_ending = {r["fiscal_year_id"]: datetime.fromisoformat(r["year_ending"]) for r in rows("t_period_4")}
+        self.month_beginning = {r["month_id"]: datetime.fromisoformat(r["month_beginning"]) for r in rows("t_period_3")}
         # big tables: fixed field order, fast regex
         keys = re.findall(r"<t_key>\s*<key_id>(\d+)</key_id>\s*<membership_id>(\d+)</membership_id>\s*<model_id>\d+</model_id>"
                           r"\s*<phase_id>(\d+)</phase_id>\s*<property_id>(\d+)</property_id>\s*<period_type_id>(\d+)</period_type_id>"
@@ -95,7 +96,7 @@ class Solution:
         p0 = re.findall(r"<t_period_0>\s*<interval_id>(\d+)</interval_id>.*?<datetime>([^<]+)</datetime>", x, re.S)
         self.interval_dt = {int(i): datetime.strptime(d, "%d/%m/%Y %H:%M:%S") for i, d in p0}
         self.phase_map = {}
-        for ph in (2, 3, 4):
+        for ph in (1, 2, 3, 4):
             m = re.findall(rf"<t_phase_{ph}>\s*<interval_id>(\d+)</interval_id>\s*<period_id>(\d+)</period_id>", x)
             self.phase_map[ph] = {int(p): int(i) for i, p in m}      # period_id -> first interval_id
             # several intervals can map to one period; keep the first (lowest) interval for the date
@@ -183,7 +184,8 @@ class Solution:
                 pmap = self.phase_map[PHASES[phase]]
                 d = [api_date_text(self.interval_dt[pmap[offset + i + 1]], self.date_format) for i in range(n)]
             else:
-                d = [api_date_text(self.year_ending[str(offset + i + 1)], self.date_format) for i in range(n)]
+                stamp = self.month_beginning if pt == 3 else self.year_ending
+                d = [api_date_text(stamp[str(offset + i + 1)], self.date_format) for i in range(n)]
             self._date_cache[key] = np.array(d, dtype=object)
         return self._date_cache[key]
 

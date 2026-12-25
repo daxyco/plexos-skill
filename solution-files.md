@@ -12,11 +12,14 @@ s.prefetch([("SystemRegions", ["Price"], "Interval", "ST", None),  # all series 
 price = s.query("SystemRegions", ["Price"], "Interval", "ST", children="GR00")   # one region, hourly
 gen = s.query("SystemGenerators", ["Generation"], "FiscalYear", "ST")           # all generators, yearly
 ```
-`query(collection, props, period="Interval"|"FiscalYear", phase="LT"|"PASA"|"MT"|"ST", children="A,B", columns=[...])`
+`query(collection, props, period="Interval"|"Month"|"FiscalYear", phase="LT"|"PASA"|"MT"|"ST", children="A,B", columns=[...])`
 returns the same DataFrame as the API's `QueryToCSV` + `pd.read_csv`: columns parent_name, collection_name,
 category_name, child_name, property_name, _date, value (subset via `columns`). Helpers: `objects_of_class("Generator")`,
 `objects_in_category("Generator", "Albania")`, `collection_id("SystemRegions")`.
-Extending it to other period types (day, week, month) needs t_data_1/2/3 and their period tables; only 0 and 4 are implemented.
+`"Month"` reads t_data_3.BIN, if the model reports by month. Checked: the months of an LT generation add up to the yearly value; not compared with an API export.
+Other period types (day, week) need t_data_1/2 and their period tables; they are not implemented.
+**LT hourly values** are the sampled hours only (1 day per month: 288 a year). The date shown is the first day that the sample stands for, not the day that was sampled.
+Month and year values are already scaled to the full period, so take energy from those.
 
 ## What is in the zip
 | File | Content |

@@ -49,6 +49,16 @@ A data row **without** a tag applies in every model; a tagged row applies only w
   up in a diff.
 - `t_config` `Validated` flips between -1 and 0 when PLEXOS (or the cloud) validates or a script edits the file.
 
+- **Scenario conflicts:** the scenario with the higher `Read Order` wins. If two scenarios have dated rows for the same property, write all dates again in
+  the winning scenario, so that nothing depends on how PLEXOS mixes them.
+- **Bands add up for some properties.** A new value in band 1 does not replace an old value in band 2 (seen with forced outage rates). Check the band of the old row.
+- **Variables** are linked through `t_tag` too, with an `action_id` (1 = multiply). When a row is copied, copy its variable tag, or the value loses its index.
+- **Timeslices and data files** are in `t_text`, with the class_id of the class (Timeslice, Data File).
+- `Date To` on the same day as the `Date From` of the next row works (0 until 1 June, new value from 1 June).
+- A property can be hidden in the user's window (`is_enabled` false in `t_property`) and still act. PLEXOS switches it on when the user saves.
+- **Users edit the database in the PLEXOS window.** Always start from their current file, never rebuild it from older versions. After such a save
+  numbers look different (150.0 becomes 150); `db_diff.py` ignores that and shows only the real edits.
+
 ## Editing a database safely (the workflow)
 1. **Copy, never in place**: the script takes `<source.xml> <copy.xml>`, refuses if the copy exists, copies with
    `shutil.copy2` and checks the bytes are equal before editing. Keep a dated backup of the source as well.
@@ -62,7 +72,11 @@ A data row **without** a tag applies in every model; a tagged row applies only w
 5. **Diff**: `python db_diff.py <source.xml> <copy.xml>` must show only the intended new or changed records.
 6. **Test**: open the copy in PLEXOS (or run one short model) before running everything on it.
 
-Helper pattern used in the scripts:
+7. **Changelog for the user**: old value, new value, scenario, date and source of every change, built from the diff of the two files and not from the
+   script's own log. Flag large changes (for example over 30%) and check them a second way.
+
+`db_writer.py` does steps 1 and 3 (examples at the top of the file, self-check with `--selftest <db.xml>`). It only adds rows: a changed value is a new row
+in a scenario with a higher Read Order. The pattern inside:
 ```python
 NS = "{http://tempuri.org/MasterDataSet.xsd}"
 def rows(root, t):

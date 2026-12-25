@@ -8,6 +8,8 @@ Claude Code skill for PLEXOS work:
   ([solution-files.md](solution-files.md), reader `plexos_solution.py`).
 - **Input databases**: how the XML tables link up, editing a database safely on a copy, comparing two databases,
   and the plexosdb library and MCP server ([database.md](database.md), tool `db_diff.py`).
+- **Modelling and solving**: tested lessons on LT expansion, constraints, end effects, solver trouble and small local tests
+  ([modelling.md](modelling.md), tool `run_local.ps1`; to add data to a copy of a database: `db_writer.py`).
 
 Start with [SKILL.md](SKILL.md): it holds the safety rules and points to the right file.
 
@@ -26,7 +28,8 @@ Update later with `git -C "$env:USERPROFILE\.claude\skills\plexos" pull`.
 |---|---|
 | Cloud | PLEXOS Cloud Toolkit (PLEXOS Cloud > Marketplace > Tools), then `pxc auth login` once |
 | Solution reader | Python with pandas and numpy |
-| `db_diff.py` | Python only |
+| `db_diff.py`, `db_writer.py` | Python only |
+| `run_local.ps1` | PLEXOS Desktop with a free license |
 | plexosdb MCP server (optional) | [uv](https://docs.astral.sh/uv/) (`pip install uv`) |
 
 ### Optional: plexosdb MCP server (read-only)
